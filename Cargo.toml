@@ -1,0 +1,34 @@
+[package]
+name = "rustxterm"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+aes = "0.8"
+aes-gcm = "0.11.1"
+alacritty_terminal = "0.26.0"
+arboard = "3.7.0"
+argon2 = "0.6.0"
+base64 = "0.22"
+chacha20poly1305 = "0.11"
+dirs = "7.0.0"
+eframe = "0.32"
+egui = "0.32"
+keyring = { version = "4.1", features = ["linux-keyutils-keyring-store"] }
+libc = "0.2.191"
+rfd = "0.17.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10"
+ssh-key = { version = "0.6.7", features = ["ed25519", "rsa", "p256", "encryption", "std", "getrandom"] }
+toml = "1.1.8"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+raw-window-handle = "0.6"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-client = "0.31"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

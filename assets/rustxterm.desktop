@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=RustXterm
+GenericName=Terminal & Remote Access
+Comment=Tabbed terminal with SSH, SFTP, RDP, VNC, tunnels, macros and password vault
+Exec=rustxterm
+Icon=rustxterm
+Terminal=false
+StartupNotify=true
+StartupWMClass=rustxterm
+Categories=System;TerminalEmulator;
+Keywords=terminal;ssh;sftp;rdp;vnc;telnet;serial;mobaxterm;tunnel;
+Actions=local;new-session;keys;passwords;
+
+[Desktop Action local]
+Name=New Local Terminal
+Exec=rustxterm --local
+
+[Desktop Action new-session]
+Name=New Session…
+Exec=rustxterm --new-session
+
+[Desktop Action keys]
+Name=SSH Keys & Agent
+Exec=rustxterm --keys
+
+[Desktop Action passwords]
+Name=Password Manager
+Exec=rustxterm --passwords

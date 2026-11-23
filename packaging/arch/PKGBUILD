@@ -1,0 +1,65 @@
+# Maintainer: Paya <mail@paya.dev>
+# Builds RustXterm from this source tree (packaging/arch/../..).
+
+pkgname=rustxterm
+pkgver=0.1.0
+pkgrel=23
+pkgdesc="Dark-themed MobaXterm-style terminal with SSH, SFTP, RDP/VNC launchers, tunnels, macros and a password vault"
+arch=('x86_64')
+license=('unknown')
+depends=(
+  'gcc-libs' 'glibc' 'openssh'
+  # loaded at runtime by the GUI toolkit (winit/glow)
+  'libglvnd' 'libxkbcommon' 'wayland' 'libx11' 'libxcursor' 'libxrandr' 'libxi'
+  'hicolor-icon-theme'
+)
+makedepends=('cargo')
+optdepends=(
+  'freerdp: RDP sessions'
+  'tigervnc: VNC sessions (vncviewer)'
+  'gtk-vnc: VNC sessions (gvncviewer)'
+  'picocom: serial sessions'
+  'minicom: serial sessions (alternative)'
+  'screen: serial sessions (fallback)'
+  'mosh: Mosh sessions'
+  'inetutils: Telnet, FTP and Rsh sessions'
+  'xorg-server-xephyr: XDMCP sessions'
+  'xdg-desktop-portal: file pickers (SFTP upload/download, key paths)'
+  'xdg-utils: File/Browser sessions'
+)
+options=('!lto' '!debug')
+
+_root="$(realpath "${startdir}/../..")"
+
+prepare() {
+  rm -rf "${srcdir}/${pkgname}"
+  mkdir -p "${srcdir}/${pkgname}"
+  cp -r "${_root}"/{Cargo.toml,Cargo.lock,README.md,src,assets} "${srcdir}/${pkgname}/"
+  cd "${srcdir}/${pkgname}"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "${srcdir}/${pkgname}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  # keep build paths out of the binary (panic messages)
+  export RUSTFLAGS="${RUSTFLAGS} --remap-path-prefix=${srcdir}=/build"
+  cargo build --frozen --release
+}
+
+check() {
+  cd "${srcdir}/${pkgname}"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "${srcdir}/${pkgname}"
+  install -Dm755 "target/release/${pkgname}" "${pkgdir}/usr/bin/${pkgname}"
+  install -Dm644 "assets/${pkgname}.desktop" "${pkgdir}/usr/share/applications/${pkgname}.desktop"
+  install -Dm644 "assets/${pkgname}.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/${pkgname}.svg"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
+}
