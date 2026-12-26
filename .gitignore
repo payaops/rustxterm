@@ -4,3 +4,5 @@
 /packaging/arch/*.pkg.tar.*
 /packaging/arch/*.log
 /MobaXterm_Portable_*.zip
+/result
+/result-*

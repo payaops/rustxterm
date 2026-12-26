@@ -45,6 +45,23 @@ pub fn which(program: &str) -> Option<PathBuf> {
     std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(program)).find(|p| p.is_file()))
 }
 
+/// A shell path may come from another distro (`/bin/fish` on NixOS): when it does not
+/// exist, look for a program of the same name in PATH.
+fn find_shell(shell: &str) -> Option<String> {
+    if which(shell).is_some() {
+        return Some(shell.to_string());
+    }
+    let name = shell.rsplit('/').next().filter(|n| !n.is_empty())?;
+    which(name).map(|p| p.display().to_string())
+}
+
+/// The configured default shell, or else `$SHELL`, bash or sh, so that a stale setting
+/// never keeps local terminals from opening.
+pub fn default_shell(configured: &str) -> String {
+    let env = std::env::var("SHELL").unwrap_or_default();
+    [configured.trim(), env.trim(), "bash", "/bin/sh"].into_iter().find_map(find_shell).unwrap_or_else(|| configured.trim().to_string())
+}
+
 /// First installed program among `candidates` (or the first one, so the error names it).
 fn pick(candidates: &[&str]) -> String {
     candidates.iter().find(|c| which(c).is_some()).unwrap_or(&candidates[0]).to_string()
@@ -269,7 +286,11 @@ pub fn build(s: &Session, default_shell: &str, tab_id: u64) -> Launch {
             Launch::Terminal { program, args: a, ssh: None }
         }
         SessionType::Shell => {
-            let sh = if s.shell.trim().is_empty() { default_shell.to_string() } else { s.shell.trim().into() };
+            let sh = match s.shell.trim() {
+                "" => self::default_shell(default_shell),
+                // chosen for this session: report it when missing instead of using another shell
+                own => find_shell(own).unwrap_or_else(|| own.to_string()),
+            };
             let mut a = vec!["-l".to_string()];
             if !s.command.trim().is_empty() {
                 a = vec!["-c".into(), format!("{}; exec {} -l", s.command.trim(), sh)];
@@ -432,6 +453,28 @@ pub fn quick_connect(input: &str) -> Option<Session> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_paths_from_another_distro() {
+        // `sh` is in PATH everywhere, this path nowhere
+        let found = default_shell("/no/such/dir/sh");
+        assert_eq!(Some(found.as_str()), which("sh").as_deref().and_then(|p| p.to_str()));
+        assert_eq!(default_shell("/bin/sh"), "/bin/sh");
+        assert!(which(&default_shell("/no/such/shell-xyz")).is_some());
+        assert!(which(&default_shell("")).is_some());
+
+        let program = |shell: &str| {
+            let s = Session { kind: SessionType::Shell, shell: shell.into(), ..Default::default() };
+            match build(&s, "/no/such/dir/sh", 1) {
+                Launch::Terminal { program, .. } => program,
+                Launch::External { program, .. } => program,
+            }
+        };
+        assert_eq!(program(""), found);
+        assert_eq!(program("/other/sh"), found);
+        // a missing shell chosen for the session is reported, not replaced
+        assert_eq!(program("/no/such/shell-xyz"), "/no/such/shell-xyz");
+    }
 
     #[test]
     fn global_proxy_for_every_iranian_server() {

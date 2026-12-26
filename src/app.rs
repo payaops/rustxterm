@@ -365,7 +365,7 @@ impl App {
                 // Plain local terminals use Alacritty's `terminal.shell` when configured.
                 let (program, args) = match crate::alacritty::active().and_then(|a| a.shell.clone()) {
                     Some((p, a)) if s.kind == SessionType::Shell && s.shell.trim().is_empty() && s.command.trim().is_empty() => {
-                        (p, if a.is_empty() { args } else { a })
+                        (session::default_shell(&p), if a.is_empty() { args } else { a })
                     }
                     _ => (program, args),
                 };
@@ -1685,39 +1685,42 @@ impl App {
         // Transparent so terminals can honour Alacritty's window.opacity; every other
         // tab kind paints its own background.
         egui::CentralPanel::default().frame(egui::Frame::new().fill(Color32::TRANSPARENT)).show(ctx, |ui| {
-            egui::Frame::new().fill(theme::PANEL).inner_margin(Margin { left: 4, right: 4, top: 4, bottom: 0 }).show(ui, |ui| {
+            let header = egui::Frame::new().fill(theme::PANEL).inner_margin(Margin { left: 4, right: 4, top: 4, bottom: 0 }).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 self.tab_bar(ui);
+                if let Some(f) = &mut self.find {
+                    let mut close = false;
+                    let mut go = false;
+                    ui.horizontal(|ui| {
+                        ui.label("🔍 Find:");
+                        let r = ui.text_edit_singleline(f);
+                        r.request_focus();
+                        if r.changed() || ui.button("Search").clicked() {
+                            go = true;
+                        }
+                        if ui.input(|i| i.key_pressed(Key::Escape)) || ui.button("✖").clicked() {
+                            close = true;
+                        }
+                        if let Some(h) = self.find_hits {
+                            ui.label(RichText::new(format!("{h} matching lines")).color(theme::TEXT_DIM));
+                        }
+                    });
+                    if go {
+                        let needle = f.clone();
+                        self.find_hits = self.tabs.get(self.active).and_then(|t| t.term()).map(|t| t.term.find(&needle));
+                    }
+                    if close {
+                        self.find = None;
+                        self.find_hits = None;
+                        self.focus_active = true;
+                    }
+                }
             });
-            if let Some(f) = &mut self.find {
-                let mut close = false;
-                let mut go = false;
-                ui.horizontal(|ui| {
-                    ui.label("🔍 Find:");
-                    let r = ui.text_edit_singleline(f);
-                    r.request_focus();
-                    if r.changed() || ui.button("Search").clicked() {
-                        go = true;
-                    }
-                    if ui.input(|i| i.key_pressed(Key::Escape)) || ui.button("✖").clicked() {
-                        close = true;
-                    }
-                    if let Some(h) = self.find_hits {
-                        ui.label(RichText::new(format!("{h} matching lines")).color(theme::TEXT_DIM));
-                    }
-                });
-                if go {
-                    let needle = f.clone();
-                    self.find_hits = self.tabs.get(self.active).and_then(|t| t.term()).map(|t| t.term.find(&needle));
-                }
-                if close {
-                    self.find = None;
-                    self.find_hits = None;
-                    self.focus_active = true;
-                }
-            }
 
-            let area = ui.available_rect_before_wrap();
+            // Start right at the header: egui's item spacing would leave a strip where
+            // nothing is painted and the desktop shows through the transparent window.
+            let mut area = ui.available_rect_before_wrap();
+            area.min.y = header.response.rect.bottom();
             let visible: Vec<usize> = match self.split {
                 Split::Single => vec![self.active],
                 _ => {

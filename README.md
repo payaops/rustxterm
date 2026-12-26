@@ -84,6 +84,9 @@ work here. Unknown host keys are accepted and remembered; a changed key is refus
 cargo run --release
 ```
 
+On Nix or NixOS, use the flake: `nix run`, `nix build`, or `nix develop` for a shell in
+which `cargo run` works. It also has an `overlays.default` that adds `pkgs.rustxterm`.
+
 Config lives in `~/.config/rustxterm/rustxterm.toml`, and the password vault lives in
 `vault.toml` (with `vault.key` when no master password is set) in the same folder.
 
